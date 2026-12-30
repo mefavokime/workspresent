@@ -1,0 +1,899 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Конспект → Презентация</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/mammoth/1.4.2/mammoth.browser.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/pptxgenjs@3.12.0/dist/pptxgen.bundle.js"></script>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+
+        body {
+            background: #f5f5f5;
+            color: #222;
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Arial, sans-serif;
+            min-height: 100vh;
+            padding: 24px;
+            line-height: 1.5;
+        }
+
+        .container { max-width: 1100px; margin: 0 auto; }
+
+        h1 {
+            font-size: 22px;
+            font-weight: 600;
+            margin-bottom: 24px;
+            color: #111;
+            letter-spacing: -0.3px;
+        }
+
+        .upload-area {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 16px;
+            margin-bottom: 24px;
+        }
+
+        .drop-zone {
+            border: 1.5px dashed #bbb;
+            border-radius: 8px;
+            padding: 28px 16px;
+            text-align: center;
+            cursor: pointer;
+            background: #fff;
+            transition: border-color 0.15s, background 0.15s;
+        }
+
+        .drop-zone:hover, .drop-zone.dragover {
+            border-color: #555;
+            background: #fafafa;
+        }
+
+        .drop-zone p { font-size: 14px; color: #555; }
+        .drop-zone .hint { font-size: 12px; color: #999; margin-top: 6px; }
+
+        .file-list {
+            background: #fff;
+            border: 1px solid #e0e0e0;
+            border-radius: 8px;
+            padding: 12px;
+            margin-bottom: 16px;
+            max-height: 180px;
+            overflow-y: auto;
+        }
+
+        .file-item {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 6px 0;
+            border-bottom: 1px solid #f0f0f0;
+            font-size: 13px;
+        }
+
+        .file-item:last-child { border-bottom: none; }
+
+        .file-item .name {
+            color: #333;
+            flex: 1;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+
+        .file-item .status { font-size: 12px; margin-left: 8px; }
+        .status.ok { color: #2a7a4a; }
+        .status.error { color: #b03a3a; }
+        .status.loading { color: #a08030; }
+
+        .btn-row {
+            display: flex;
+            gap: 10px;
+            flex-wrap: wrap;
+            margin-bottom: 20px;
+        }
+
+        .btn {
+            padding: 10px 20px;
+            border-radius: 6px;
+            border: 1px solid #ccc;
+            background: #fff;
+            color: #333;
+            font-size: 14px;
+            font-weight: 500;
+            cursor: pointer;
+            transition: background 0.15s, border-color 0.15s;
+        }
+
+        .btn:hover:not(:disabled) { background: #f0f0f0; border-color: #999; }
+        .btn:disabled { opacity: 0.5; cursor: not-allowed; }
+        .btn.primary { background: #222; color: #fff; border-color: #222; }
+        .btn.primary:hover:not(:disabled) { background: #444; border-color: #444; }
+
+        .output-area {
+            background: #fff;
+            border: 1px solid #e0e0e0;
+            border-radius: 8px;
+            padding: 16px;
+            min-height: 140px;
+            max-height: 300px;
+            overflow-y: auto;
+            white-space: pre-wrap;
+            font-family: 'Courier New', monospace;
+            font-size: 13px;
+            line-height: 1.6;
+            color: #333;
+            margin-bottom: 16px;
+            resize: vertical;
+            width: 100%;
+        }
+
+        .quick-settings {
+            background: #fff;
+            border: 1px solid #e0e0e0;
+            border-radius: 8px;
+            padding: 16px;
+            margin-bottom: 20px;
+            display: none;
+        }
+
+        .quick-settings.active { display: block; }
+
+        .settings-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+            gap: 12px;
+            margin-bottom: 12px;
+        }
+
+        .settings-grid label {
+            display: flex;
+            flex-direction: column;
+            font-size: 12px;
+            color: #666;
+            gap: 4px;
+        }
+
+        .settings-grid input,
+        .settings-grid select {
+            padding: 8px 10px;
+            border: 1px solid #ddd;
+            border-radius: 4px;
+            font-size: 13px;
+            color: #333;
+            background: #fafafa;
+        }
+
+        .slides-editor {
+            display: flex;
+            flex-direction: column;
+            gap: 16px;
+            margin-bottom: 20px;
+        }
+
+        .slide-edit {
+            background: #fff;
+            border: 1px solid #ddd;
+            border-radius: 8px;
+            padding: 16px;
+            display: grid;
+            grid-template-columns: 1fr 200px;
+            gap: 16px;
+            align-items: start;
+        }
+
+        .slide-edit .fields {
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+
+        .slide-edit input[type="text"],
+        .slide-edit textarea {
+            width: 100%;
+            padding: 8px 10px;
+            border: 1px solid #ddd;
+            border-radius: 4px;
+            font-size: 13px;
+            font-family: inherit;
+            color: #333;
+            background: #fafafa;
+            resize: vertical;
+        }
+
+        .slide-edit input[type="text"]:focus,
+        .slide-edit textarea:focus {
+            outline: none;
+            border-color: #888;
+            background: #fff;
+        }
+
+        .slide-edit textarea {
+            min-height: 80px;
+            font-family: 'Courier New', monospace;
+            font-size: 12px;
+            line-height: 1.5;
+        }
+
+        .slide-edit .image-col {
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+            align-items: center;
+        }
+
+        .slide-edit .image-preview {
+            width: 100%;
+            height: 120px;
+            background: #f0f0f0;
+            border: 1px solid #ddd;
+            border-radius: 4px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 12px;
+            color: #999;
+            overflow: hidden;
+        }
+
+        .slide-edit .image-preview img {
+            max-width: 100%;
+            max-height: 100%;
+            object-fit: contain;
+        }
+
+        .slide-edit .image-col select {
+            width: 100%;
+            padding: 6px;
+            font-size: 12px;
+            border: 1px solid #ddd;
+            border-radius: 4px;
+            background: #fafafa;
+        }
+
+        .slide-edit .actions {
+            display: flex;
+            gap: 6px;
+            flex-wrap: wrap;
+            grid-column: 1 / -1;
+            margin-top: 8px;
+        }
+
+        .slide-edit .actions .mini-btn {
+            padding: 6px 10px;
+            font-size: 12px;
+            border: 1px solid #ccc;
+            border-radius: 4px;
+            background: #fff;
+            color: #333;
+            cursor: pointer;
+        }
+
+        .slide-edit .actions .mini-btn:hover { background: #f0f0f0; }
+        .slide-edit .actions .mini-btn.delete:hover { background: #ffe0e0; border-color: #c88; color: #a33; }
+
+        .stats {
+            text-align: center;
+            color: #888;
+            font-size: 12px;
+            margin-top: 8px;
+        }
+
+        #toast {
+            position: fixed;
+            bottom: 20px;
+            left: 50%;
+            transform: translateX(-50%) translateY(80px);
+            padding: 10px 20px;
+            border-radius: 6px;
+            font-size: 13px;
+            background: #222;
+            color: #fff;
+            opacity: 0;
+            transition: all 0.25s;
+            z-index: 9999;
+            pointer-events: none;
+        }
+
+        #toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+        #toast.success { background: #2a7a4a; }
+        #toast.error { background: #b03a3a; }
+
+        @media (max-width: 750px) {
+            .upload-area { grid-template-columns: 1fr; }
+            .slide-edit { grid-template-columns: 1fr; }
+            .slide-edit .image-col { max-width: 100%; }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>Конспект → Презентация</h1>
+
+        <div class="upload-area">
+            <div class="drop-zone" id="dropZoneText">
+                <p>Перетащи файлы лекций</p>
+                <p class="hint">.txt, .md, .pdf, .docx</p>
+                <input type="file" id="fileInputText" multiple accept=".txt,.md,.pdf,.docx" style="display:none;">
+            </div>
+            <div class="drop-zone" id="dropZoneImages">
+                <p>Перетащи изображения</p>
+                <p class="hint">.jpg, .png, .webp (имя = название лекции)</p>
+                <input type="file" id="fileInputImages" multiple accept="image/*" style="display:none;">
+            </div>
+        </div>
+
+        <div class="file-list" id="fileList"></div>
+
+        <div class="btn-row">
+            <button class="btn primary" id="buildBtn" onclick="buildSummary()" disabled>Собрать конспект</button>
+            <button class="btn" id="splitBtn" onclick="renderSlidesEditor()" disabled>Разбить на слайды</button>
+            <button class="btn" id="quickBtn" onclick="toggleQuickSettings()" disabled>⚙ Быстрая правка</button>
+            <button class="btn" id="pptxBtn" onclick="generatePPTX()" disabled>Скачать PPTX</button>
+            <button class="btn" onclick="clearAll()">Очистить</button>
+        </div>
+
+        <!-- Блок быстрой правки -->
+        <div class="quick-settings" id="quickSettings">
+            <div class="settings-grid">
+                <label>
+                    ФИО
+                    <input type="text" id="settingFio" placeholder="Иванов Иван Иванович">
+                </label>
+                <label>
+                    Группа
+                    <input type="text" id="settingGroup" placeholder="ПК-21">
+                </label>
+                <label>
+                    Предмет
+                    <input type="text" id="settingSubject" placeholder="История">
+                </label>
+                <label>
+                    Шрифт
+                    <select id="settingFont">
+                        <option value="Arial">Arial</option>
+                        <option value="Times New Roman">Times New Roman</option>
+                        <option value="Courier New">Courier New</option>
+                        <option value="Georgia">Georgia</option>
+                        <option value="Verdana">Verdana</option>
+                    </select>
+                </label>
+                <label>
+                    Фон слайдов
+                    <select id="settingBg">
+                        <option value="FFFFFF">Белый</option>
+                        <option value="F0F0F0">Светло-серый</option>
+                        <option value="F5F0E6">Бежевый</option>
+                        <option value="1A2332">Тёмно-синий</option>
+                    </select>
+                </label>
+                <label>
+                    Размер шрифта (множитель)
+                    <select id="settingFontSize">
+                        <option value="1">Стандарт</option>
+                        <option value="0.9">Чуть меньше</option>
+                        <option value="0.8">Меньше</option>
+                        <option value="0.7">Совсем мелкий</option>
+                    </select>
+                </label>
+                <label>
+                    Колонтитул снизу
+                    <input type="text" id="settingFooter" placeholder="Название колледжа">
+                </label>
+            </div>
+            <button class="btn" onclick="applyQuickSettings()">Применить настройки</button>
+        </div>
+
+        <textarea class="output-area" id="outputArea" placeholder="Здесь появится собранный конспект (можно редактировать)..."></textarea>
+        <div class="stats" id="stats"></div>
+
+        <div class="slides-editor" id="slidesEditor"></div>
+    </div>
+
+    <div id="toast"></div>
+
+    <script>
+        pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+
+        let textFiles = [];
+        let imageFiles = [];
+        let slides = [];
+        let quickSettings = {
+            fio: '',
+            group: '',
+            subject: '',
+            font: 'Arial',
+            bg: 'FFFFFF',
+            fontScale: 1,
+            footer: ''
+        };
+
+        const dropZoneText = document.getElementById('dropZoneText');
+        const dropZoneImages = document.getElementById('dropZoneImages');
+        const fileInputText = document.getElementById('fileInputText');
+        const fileInputImages = document.getElementById('fileInputImages');
+        const fileList = document.getElementById('fileList');
+        const outputArea = document.getElementById('outputArea');
+        const stats = document.getElementById('stats');
+        const slidesEditor = document.getElementById('slidesEditor');
+
+        let toastTimeout;
+        function showToast(msg, type = 'info') {
+            const toast = document.getElementById('toast');
+            toast.textContent = msg;
+            toast.className = 'show ' + type;
+            clearTimeout(toastTimeout);
+            toastTimeout = setTimeout(() => toast.className = '', 2200);
+        }
+
+        dropZoneText.onclick = () => fileInputText.click();
+        dropZoneImages.onclick = () => fileInputImages.click();
+
+        dropZoneText.ondragover = (e) => { e.preventDefault(); dropZoneText.classList.add('dragover'); };
+        dropZoneText.ondragleave = () => dropZoneText.classList.remove('dragover');
+        dropZoneText.ondrop = (e) => { e.preventDefault(); dropZoneText.classList.remove('dragover'); handleTextFiles(e.dataTransfer.files); };
+
+        dropZoneImages.ondragover = (e) => { e.preventDefault(); dropZoneImages.classList.add('dragover'); };
+        dropZoneImages.ondragleave = () => dropZoneImages.classList.remove('dragover');
+        dropZoneImages.ondrop = (e) => { e.preventDefault(); dropZoneImages.classList.remove('dragover'); handleImageFiles(e.dataTransfer.files); };
+
+        fileInputText.onchange = (e) => handleTextFiles(e.target.files);
+        fileInputImages.onchange = (e) => handleImageFiles(e.target.files);
+
+        async function handleTextFiles(fileListInput) {
+            const files = Array.from(fileListInput);
+            for (let file of files) {
+                const item = { name: file.name, text: '', status: 'loading' };
+                textFiles.push(item);
+                renderFileList();
+                try {
+                    item.text = await extractText(file);
+                    item.status = 'ok';
+                } catch (err) {
+                    item.status = 'error';
+                    console.error(err);
+                }
+                renderFileList();
+            }
+            updateButtons();
+        }
+
+        async function handleImageFiles(fileListInput) {
+            const files = Array.from(fileListInput);
+            for (let file of files) {
+                const reader = new FileReader();
+                const dataUrl = await new Promise((resolve, reject) => {
+                    reader.onload = () => resolve(reader.result);
+                    reader.onerror = reject;
+                    reader.readAsDataURL(file);
+                });
+                imageFiles.push({ name: file.name, dataUrl, status: 'ok' });
+                renderFileList();
+            }
+            updateButtons();
+        }
+
+        async function extractText(file) {
+            const ext = file.name.split('.').pop().toLowerCase();
+            if (ext === 'txt' || ext === 'md') return await file.text();
+            if (ext === 'pdf') return await extractPdfText(file);
+            if (ext === 'docx') return await extractDocxText(file);
+            throw new Error('Неподдерживаемый формат');
+        }
+
+        async function extractPdfText(file) {
+            const arrayBuffer = await file.arrayBuffer();
+            const pdf = await pdfjsLib.getDocument({ data: arrayBuffer }).promise;
+            let text = '';
+            for (let i = 1; i <= pdf.numPages; i++) {
+                const page = await pdf.getPage(i);
+                const content = await page.getTextContent();
+                text += content.items.map(item => item.str).join(' ') + '\n';
+            }
+            return text;
+        }
+
+        async function extractDocxText(file) {
+            const arrayBuffer = await file.arrayBuffer();
+            const result = await mammoth.extractRawText({ arrayBuffer });
+            return result.value;
+        }
+
+        function renderFileList() {
+            fileList.innerHTML = '';
+            textFiles.forEach(f => {
+                const div = document.createElement('div');
+                div.className = 'file-item';
+                const statusText = f.status === 'ok' ? '✓' : f.status === 'error' ? '✗' : '...';
+                div.innerHTML = `<span class="name">${f.name}</span><span class="status ${f.status}">${statusText}</span>`;
+                fileList.appendChild(div);
+            });
+            imageFiles.forEach(f => {
+                const div = document.createElement('div');
+                div.className = 'file-item';
+                div.innerHTML = `<span class="name">🖼 ${f.name}</span><span class="status ok">✓</span>`;
+                fileList.appendChild(div);
+            });
+        }
+
+        function updateButtons() {
+            const hasText = textFiles.some(f => f.status === 'ok');
+            document.getElementById('buildBtn').disabled = !hasText;
+            document.getElementById('splitBtn').disabled = true;
+            document.getElementById('quickBtn').disabled = true;
+            document.getElementById('pptxBtn').disabled = true;
+        }
+
+        function cleanText(text) {
+            text = text.replace(/^(Страница|Page)\s+\d+\s*$/gim, '');
+            text = text.replace(/\n{3,}/g, '\n\n');
+            text = text.replace(/[ \t]+/g, ' ');
+            text = text.split('\n').map(l => l.trim()).join('\n');
+            return text.trim();
+        }
+
+        function buildSummary() {
+            const sorted = [...textFiles].filter(f => f.status === 'ok').sort((a, b) => a.name.localeCompare(b.name));
+            let bigText = '';
+            sorted.forEach(f => {
+                bigText += `\n\n=== ${f.name} ===\n\n` + f.text;
+            });
+            bigText = cleanText(bigText);
+            outputArea.value = bigText;
+            const chars = bigText.length;
+            const words = bigText.split(/\s+/).filter(w => w.length > 0).length;
+            stats.textContent = `Символов: ${chars} | Слов: ${words} | Файлов: ${sorted.length}`;
+            document.getElementById('splitBtn').disabled = false;
+            document.getElementById('quickBtn').disabled = false;
+            showToast('Конспект собран!', 'success');
+        }
+
+        function toggleQuickSettings() {
+            const qs = document.getElementById('quickSettings');
+            qs.classList.toggle('active');
+        }
+
+        function applyQuickSettings() {
+            quickSettings.fio = document.getElementById('settingFio').value.trim();
+            quickSettings.group = document.getElementById('settingGroup').value.trim();
+            quickSettings.subject = document.getElementById('settingSubject').value.trim();
+            quickSettings.font = document.getElementById('settingFont').value;
+            quickSettings.bg = document.getElementById('settingBg').value;
+            quickSettings.fontScale = parseFloat(document.getElementById('settingFontSize').value);
+            quickSettings.footer = document.getElementById('settingFooter').value.trim();
+
+            // Поменять фон на всей странице для предпросмотра
+            const bg = quickSettings.bg;
+            document.body.style.background = bg === 'FFFFFF' ? '#f5f5f5' : '#' + bg;
+
+            showToast('Настройки применены!', 'success');
+        }
+
+        function splitTextIntoSlides(text) {
+            const result = [];
+            const lines = text.split('\n');
+            let currentTitle = 'Слайд 1';
+            let currentText = '';
+            let currentFileName = '';
+
+            for (let line of lines) {
+                const trimmed = line.trim();
+                const fileHeaderMatch = trimmed.match(/^===\s*(.+?)\s*===$/);
+                if (fileHeaderMatch) {
+                    if (currentText.trim().length > 0) {
+                        result.push({ title: currentTitle, content: currentText.trim(), fileName: currentFileName });
+                        currentText = '';
+                    }
+                    currentFileName = fileHeaderMatch[1].replace(/\.\w+$/, '');
+                    currentTitle = currentFileName;
+                    continue;
+                }
+                const isHeading = trimmed.length > 0 && trimmed.length < 60 && !trimmed.endsWith('.') && trimmed[0] === trimmed[0].toUpperCase() && !trimmed.includes('=');
+                if (isHeading && currentText.length > 100) {
+                    result.push({ title: currentTitle, content: currentText.trim(), fileName: currentFileName });
+                    currentTitle = trimmed;
+                    currentText = '';
+                } else {
+                    currentText += line + '\n';
+                }
+            }
+            if (currentText.trim().length > 0) {
+                result.push({ title: currentTitle, content: currentText.trim(), fileName: currentFileName });
+            }
+
+            if (result.length < 3) {
+                result.length = 0;
+                const paragraphs = text.split('\n\n').filter(p => p.trim().length > 0);
+                const chunkSize = 200;
+                let chunk = '';
+                let wordCount = 0;
+                let slideNum = 1;
+                paragraphs.forEach(p => {
+                    const pWords = p.split(/\s+/).length;
+                    if (wordCount + pWords > chunkSize && chunk.length > 0) {
+                        result.push({ title: `Слайд ${slideNum}`, content: chunk.trim(), fileName: '' });
+                        slideNum++;
+                        chunk = '';
+                        wordCount = 0;
+                    }
+                    chunk += p + '\n\n';
+                    wordCount += pWords;
+                });
+                if (chunk.trim().length > 0) {
+                    result.push({ title: `Слайд ${slideNum}`, content: chunk.trim(), fileName: '' });
+                }
+            }
+
+            return result;
+        }
+
+        function attachImages(rawSlides) {
+            const used = new Set();
+            rawSlides.forEach(slide => {
+                const match = imageFiles.find(img => {
+                    if (used.has(img)) return false;
+                    const imgName = img.name.replace(/\.\w+$/, '').toLowerCase();
+                    const t = slide.title.toLowerCase();
+                    const f = (slide.fileName || '').toLowerCase();
+                    return imgName === t || imgName === f || t.includes(imgName) || f.includes(imgName);
+                });
+                if (match) {
+                    slide.image = match.dataUrl;
+                    slide.imageName = match.name;
+                    used.add(match);
+                }
+            });
+
+            const freeSlides = rawSlides.filter(s => !s.image);
+            const freeImages = imageFiles.filter(img => !used.has(img));
+            for (let i = 0; i < freeSlides.length && i < freeImages.length; i++) {
+                freeSlides[i].image = freeImages[i].dataUrl;
+                freeSlides[i].imageName = freeImages[i].name;
+            }
+            return rawSlides;
+        }
+
+        function renderSlidesEditor() {
+            const text = outputArea.value;
+            if (!text || text.length < 30) {
+                showToast('Сначала собери конспект!', 'error');
+                return;
+            }
+
+            const raw = splitTextIntoSlides(text);
+            slides = attachImages(raw).map((s, idx) => ({
+                id: 'slide_' + Date.now() + '_' + idx,
+                title: s.title,
+                content: s.content,
+                image: s.image || null,
+                imageName: s.imageName || ''
+            }));
+
+            renderSlides();
+            document.getElementById('pptxBtn').disabled = false;
+            showToast(`Разбито на ${slides.length} слайдов`, 'success');
+        }
+
+        function renderSlides() {
+            slidesEditor.innerHTML = '';
+
+            slides.forEach((slide, idx) => {
+                const div = document.createElement('div');
+                div.className = 'slide-edit';
+                div.dataset.id = slide.id;
+
+                let imageOptions = `<option value="">-- без картинки --</option>`;
+                imageFiles.forEach(img => {
+                    const selected = slide.imageName === img.name ? 'selected' : '';
+                    imageOptions += `<option value="${img.name}" ${selected}>${img.name}</option>`;
+                });
+
+                div.innerHTML = `
+                    <div class="fields">
+                        <input type="text" class="slide-title-input" value="${escapeHtml(slide.title)}" placeholder="Заголовок слайда">
+                        <textarea class="slide-content-input" placeholder="Текст слайда">${escapeHtml(slide.content)}</textarea>
+                    </div>
+                    <div class="image-col">
+                        <div class="image-preview">
+                            ${slide.image ? `<img src="${slide.image}" alt="">` : 'нет картинки'}
+                        </div>
+                        <select class="slide-image-select">
+                            ${imageOptions}
+                        </select>
+                    </div>
+                    <div class="actions">
+                        <button class="mini-btn" onclick="moveSlide(${idx}, -1)">↑ Вверх</button>
+                        <button class="mini-btn" onclick="moveSlide(${idx}, 1)">↓ Вниз</button>
+                        <button class="mini-btn delete" onclick="deleteSlide(${idx})">Удалить</button>
+                    </div>
+                `;
+
+                const titleInput = div.querySelector('.slide-title-input');
+                const contentInput = div.querySelector('.slide-content-input');
+                const imageSelect = div.querySelector('.slide-image-select');
+
+                titleInput.addEventListener('input', () => { slide.title = titleInput.value; });
+                contentInput.addEventListener('input', () => { slide.content = contentInput.value; });
+                imageSelect.addEventListener('change', () => {
+                    const name = imageSelect.value;
+                    if (!name) {
+                        slide.image = null;
+                        slide.imageName = '';
+                    } else {
+                        const img = imageFiles.find(i => i.name === name);
+                        if (img) {
+                            slide.image = img.dataUrl;
+                            slide.imageName = img.name;
+                        }
+                    }
+                    renderSlides();
+                });
+
+                slidesEditor.appendChild(div);
+            });
+
+            const addBtn = document.createElement('button');
+            addBtn.className = 'btn';
+            addBtn.textContent = '+ Добавить слайд';
+            addBtn.onclick = addSlide;
+            slidesEditor.appendChild(addBtn);
+        }
+
+        function escapeHtml(str) {
+            return str.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+        }
+
+        function moveSlide(idx, dir) {
+            const newIdx = idx + dir;
+            if (newIdx < 0 || newIdx >= slides.length) return;
+            [slides[idx], slides[newIdx]] = [slides[newIdx], slides[idx]];
+            renderSlides();
+        }
+
+        function deleteSlide(idx) {
+            if (confirm('Удалить слайд?')) {
+                slides.splice(idx, 1);
+                renderSlides();
+            }
+        }
+
+        function addSlide() {
+            slides.push({
+                id: 'slide_' + Date.now(),
+                title: 'Новый слайд',
+                content: '',
+                image: null,
+                imageName: ''
+            });
+            renderSlides();
+        }
+
+        async function generatePPTX() {
+            if (slides.length === 0) {
+                showToast('Сначала разбей на слайды!', 'error');
+                return;
+            }
+
+            const pptx = new PptxGenJS();
+            pptx.layout = 'LAYOUT_WIDE';
+
+            const font = quickSettings.font;
+            const bg = quickSettings.bg;
+            const scale = quickSettings.fontScale;
+            const textColor = bg === '1A2332' ? 'FFFFFF' : '333333';
+            const titleColor = bg === '1A2332' ? 'FFFFFF' : '222222';
+
+            // Титульный слайд
+            const titleSlide = pptx.addSlide();
+            titleSlide.background = { color: bg };
+            titleSlide.addText('Конспект', {
+                x: 1, y: 2.2, w: 11.33, h: 1.2,
+                fontSize: 40 * scale, bold: true, color: titleColor, align: 'center', fontFace: font
+            });
+            if (quickSettings.fio) {
+                titleSlide.addText(quickSettings.fio, {
+                    x: 1, y: 3.6, w: 11.33, h: 0.6,
+                    fontSize: 20 * scale, color: textColor, align: 'center', fontFace: font
+                });
+            }
+            if (quickSettings.group) {
+                titleSlide.addText(quickSettings.group, {
+                    x: 1, y: 4.3, w: 11.33, h: 0.6,
+                    fontSize: 18 * scale, color: textColor, align: 'center', fontFace: font
+                });
+            }
+            if (quickSettings.subject) {
+                titleSlide.addText(quickSettings.subject, {
+                    x: 1, y: 5.0, w: 11.33, h: 0.6,
+                    fontSize: 18 * scale, color: textColor, align: 'center', fontFace: font
+                });
+            }
+
+            slides.forEach((slide, idx) => {
+                const s = pptx.addSlide();
+                s.background = { color: bg };
+
+                s.addText(slide.title, {
+                    x: 0.5, y: 0.3, w: 12.33, h: 0.6,
+                    fontSize: 18 * scale, bold: true, color: titleColor, valign: 'middle', fontFace: font
+                });
+
+                s.addShape(pptx.ShapeType.line, {
+                    x: 0.5, y: 0.95, w: 12.33, h: 0
+                });
+
+                const hasImage = !!slide.image;
+                const textWidth = hasImage ? 7.1 : 12.33;
+                const textX = 0.5;
+                const textY = 1.1;
+                const textH = 5.5;
+
+                let fontSize = 14 * scale;
+                const len = slide.content.length;
+                if (len > 1800) fontSize = 8 * scale;
+                else if (len > 1400) fontSize = 9 * scale;
+                else if (len > 1000) fontSize = 10 * scale;
+                else if (len > 700) fontSize = 11 * scale;
+                else if (len > 400) fontSize = 12 * scale;
+
+                s.addText(slide.content, {
+                    x: textX, y: textY, w: textWidth, h: textH,
+                    fontSize: fontSize,
+                    color: textColor,
+                    valign: 'top',
+                    margin: 4,
+                    lineSpacingMultiple: 1.15,
+                    fit: 'shrink',
+                    fontFace: font
+                });
+
+                if (hasImage) {
+                    s.addImage({
+                        data: slide.image,
+                        x: 7.9, y: 1.1, w: 4.8, h: 4.8,
+                        sizing: { type: 'contain', w: 4.8, h: 4.8 }
+                    });
+                }
+
+                // Колонтитул
+                if (quickSettings.footer) {
+                    s.addText(quickSettings.footer, {
+                        x: 0.5, y: 7.1, w: 8, h: 0.3,
+                        fontSize: 10 * scale, color: textColor, fontFace: font
+                    });
+                }
+
+                s.addText(`${idx + 1}`, {
+                    x: 12.5, y: 7.0, w: 0.5, h: 0.3,
+                    fontSize: 10, color: '999999', align: 'right'
+                });
+            });
+
+            try {
+                await pptx.writeFile({ fileName: 'konspekt.pptx' });
+                showToast(`Презентация сохранена (${slides.length} слайдов)!`, 'success');
+            } catch (err) {
+                console.error(err);
+                showToast('Ошибка при создании PPTX', 'error');
+            }
+        }
+
+        function clearAll() {
+            textFiles = [];
+            imageFiles = [];
+            slides = [];
+            fileList.innerHTML = '';
+            outputArea.value = '';
+            stats.textContent = '';
+            slidesEditor.innerHTML = '';
+            updateButtons();
+            document.getElementById('pptxBtn').disabled = true;
+            fileInputText.value = '';
+            fileInputImages.value = '';
+            showToast('Очищено', 'info');
+        }
+    </script>
+</body>
+</html>
